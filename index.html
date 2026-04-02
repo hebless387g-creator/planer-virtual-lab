@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planing Machine Virtual Lab</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #10b981; /* Emerald green */
+            --danger: #ef4444; /* Red */
+            --dark: #0f172a;
+            --glass-bg: rgba(15, 23, 42, 0.75);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text: #f8fafc;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--dark);
+            color: var(--text);
+            user-select: none;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* UI Overlays */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none; /* Let clicks pass through by default */
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border-radius: 12px;
+            pointer-events: auto; /* Re-enable clicks on panels */
+            transition: all 0.3s ease;
+        }
+
+        /* Top Bar - Views */
+        #top-bar {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            padding: 10px 20px;
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.4);
+            transform: translateY(-2px);
+        }
+        
+        button.active {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        /* Sidebar - Controls */
+        #sidebar {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            width: 320px;
+            padding: 25px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+
+        #sidebar h2 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: var(--primary);
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 10px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #cbd5e1;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--primary);
+        }
+        
+        select {
+            width: 100%;
+            padding: 8px;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid var(--glass-border);
+            color: white;
+            border-radius: 6px;
+            font-family: 'Inter';
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 15px;
+            font-size: 16px;
+            margin-top: 10px;
+            background: var(--primary);
+            border: none;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+        
+        .btn-action:hover {
+            background: #059669;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.6);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+            display: none;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.6);
+        }
+
+        /* Procedure Mode Bottom Bar */
+        #procedure-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            padding: 20px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #step-badge {
+            background: var(--primary);
+            color: black;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 800;
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        #step-title {
+            margin: 0 0 5px 0;
+            font-size: 18px;
+        }
+
+        #step-desc {
+            margin: 0 0 15px 0;
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        /* Tooltip */
+        #tooltip {
+            position: absolute;
+            padding: 12px 16px;
+            border-left: 4px solid var(--primary);
+            display: none;
+            max-width: 250px;
+            pointer-events: none;
+        }
+        #tooltip h4 { margin: 0 0 5px 0; color: #fff; font-size: 14px; }
+        #tooltip p { margin: 0; color: #cbd5e1; font-size: 12px; line-height: 1.4; }
+
+        /* Output Modal */
+        #output-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 400px;
+            padding: 30px;
+            display: none;
+            z-index: 10;
+        }
+        
+        /* Stats Dashboard Overlay */
+        #stats-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            padding: 15px;
+            min-width: 200px;
+        }
+        #stats-overlay .stat {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #e2e8f0;
+        }
+        #stats-overlay .stat span:last-child {
+            font-family: monospace;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        /* Warning text */
+        .warning {
+            color: #fbbf24;
+            font-size: 12px;
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* Theory button */
+        #btn-theory {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            pointer-events: auto;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            background: rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        
+        <!-- Live Stats Overlay -->
+        <div id="stats-overlay" class="glass-panel" style="pointer-events: none;">
+            <div style="font-weight: bold; margin-bottom: 10px; color: white;">LIVE METRICS</div>
+            <div class="stat"><span>State:</span> <span id="stat-state" style="color: #94a3b8;">IDLE</span></div>
+            <div class="stat"><span>Stroke Status:</span> <span id="stat-stroke">--</span></div>
+            <div class="stat"><span>Table Pos Z:</span> <span id="stat-pos">0.00 mm</span></div>
+            <div class="stat"><span>Material Removed:</span> <span id="stat-removed">0%</span></div>
+            <div class="stat"><span>Machining MRR:</span> <span id="stat-mrr" style="color: #fbbf24;">0.0 cm³/min</span></div>
+            <div class="stat"><span>Est. Total Time:</span> <span id="stat-est-time" style="color: #60a5fa;">0.0 min</span></div>
+            <div class="stat"><span>Active Time:</span> <span id="stat-active-time" style="color: #10b981;">00:00</span></div>
+            <div style="font-size: 10px; color: #64748b; margin-top: 8px; text-align: left; line-height: 1.4;">
+                <strong style="color:#94a3b8">MRR Formula:</strong><br>
+                MRR = N × (L × f × d)<br>
+                N(Strokes/min) = V(m/min) / (1.5 × L)
+            </div>
+            
+            <div style="margin-top: 15px; pointer-events: auto; display: flex; gap: 5px; flex-direction: column;">
+                <button id="btn-safety-modal" class="btn-action" style="background:#dc2626; margin:0; padding:8px 0;">⚠️ Safety Guidelines</button>
+                <button id="btn-experiment-modal" class="btn-action" style="background:#4f46e5; margin:0; padding:8px 0;">🧪 Experiment Mode</button>
+            </div>
+        </div>
+
+        <!-- Top Toolbars -->
+        <div id="top-bar" class="glass-panel">
+            <button id="btn-full" class="active">Normal View</button>
+            <button id="btn-exploded">Exploded View</button>
+            <button id="btn-section">Section View (Internal)</button>
+            <button id="btn-workpiece">Workpiece Only</button>
+        </div>
+
+        <!-- Sidebar Setup -->
+        <div id="sidebar" class="glass-panel">
+            <h2>Parameters</h2>
+            
+            <div class="control-group">
+                <label>Stroke Length (mm) <span id="val-stroke">180</span></label>
+                <input type="range" id="inp-stroke" min="100" max="250" value="180">
+            </div>
+
+            <div class="control-group">
+                <label>Cutting Speed (m/min) <span id="val-speed">10</span></label>
+                <input type="range" id="inp-speed" min="2" max="20" value="10" step="0.5">
+            </div>
+
+            <div class="control-group">
+                <label>Cross Feed Rate (mm/stroke) <span id="val-feed">2.0</span></label>
+                <input type="range" id="inp-feed" min="0.5" max="5.0" value="2.0" step="0.5">
+            </div>
+
+            <div class="control-group">
+                <label>Depth of Cut (mm) <span id="val-depth">1.5</span></label>
+                <input type="range" id="inp-depth" min="0.5" max="5.0" value="1.5" step="0.5">
+            </div>
+
+            <div class="control-group">
+                <label>Workpiece Shape/Size</label>
+                <select id="inp-shape">
+                    <option value="standard">Standard Block (40x80mm)</option>
+                    <option value="long">Long Plate (30x100mm)</option>
+                    <option value="wide">Wide Slab (60x60mm)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Tool Type</label>
+                <select id="inp-tool">
+                    <option value="roughing">Roughing Tool (Pointed)</option>
+                    <option value="finishing">Finishing Tool (Round Nose)</option>
+                    <option value="slotting">Slotting Tool (Square)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Workpiece Material</label>
+                <select id="inp-material">
+                    <option value="cast-iron">Cast Iron</option>
+                    <option value="mild-steel">Mild Steel</option>
+                    <option value="aluminum">Aluminum</option>
+                </select>
+            </div>
+
+            <div class="warning">
+                ⚠️ Ensure workpiece is fixed before starting.
+            </div>
+
+            <button id="btn-start" class="btn-action">START MACHINE</button>
+            <button id="btn-pause" class="btn-action" style="background: #f59e0b; display:none; color:#000; font-weight:800;">PAUSE</button>
+            <button id="btn-stop" class="btn-action btn-danger">EMERGENCY STOP</button>
+        </div>
+
+        <!-- Working Procedure Wizard -->
+        <div id="procedure-bar" class="glass-panel">
+            <span id="step-badge">Phase 1 / 5</span>
+            <h3 id="step-title">Fix Workpiece on Table</h3>
+            <p id="step-desc">The workpiece must be securely clamped to the machine table using the T-slots.</p>
+            <div style="display: flex; gap: 10px;">
+                <button id="btn-prev-step" style="display: none;">Back</button>
+                <button id="btn-next-step" class="active">Next Step</button>
+            </div>
+        </div>
+
+        <!-- Tooltip -->
+        <div id="tooltip" class="glass-panel">
+            <h4 id="tt-title">Part Name</h4>
+            <p id="tt-desc">Description goes here.</p>
+        </div>
+
+        <button id="btn-theory">ℹ️</button>
+
+        <!-- Theory Modal -->
+        <div id="output-modal" class="glass-panel">
+            <h2 id="modal-title" style="margin-top:0; color: var(--primary);">Machining Complete</h2>
+            <p>The planing operation is over. The surface has been machined successfully to the specified depth.</p>
+            <hr style="border:0; border-top:1px solid rgba(255,255,255,0.1); margin: 15px 0;">
+            <p><strong>Material Removed:</strong> <span id="res-material" style="color: #60a5fa;">0 cm³</span></p>
+            <p><strong>Surface Finish:</strong> <span id="res-finish" style="color: #60a5fa;">Rough</span></p>
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button id="btn-view-result" class="btn-action" style="background: #4f46e5; margin-top:0;">View Workpiece</button>
+                <button id="btn-close-modal" class="btn-action" style="background: rgba(255,255,255,0.2); margin-top:0;">Close & Reset</button>
+            </div>
+        </div>
+
+        <!-- Safety Modal -->
+        <div id="safety-modal" class="glass-panel" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 450px; padding: 30px; display: none; z-index: 20;">
+            <h2 style="color: #ef4444; margin-top:0;">⚠️ Machine Handling & Safety Rules</h2>
+            <ul style="line-height: 1.6; color: #f8fafc; font-size: 14px;">
+                <li><strong>PPE Required:</strong> Always wear safety goggles and closed-toe machinery shoes.</li>
+                <li><strong>Secured Clamping:</strong> Ensure the workpiece is securely fastened to the T-slots before starting the motor.</li>
+                <li><strong>Clearance Check:</strong> Test the stroke manually to ensure the tool clears the workpiece on both ends of the table stroke.</li>
+                <li><strong>No Live Adjustments:</strong> Do not adjust the cross-feed, depth of cut, or tool bit while the table is reciprocating to prevent collisions.</li>
+                <li><strong>Keep Clear:</strong> Maintain a safe distance from the sliding table and all exposed belt/pulley drive mechanisms.</li>
+            </ul>
+            <button id="btn-close-safety" class="btn-action" style="margin-top:15px; background: rgba(255,255,255,0.2);">Acknowledge</button>
+        </div>
+
+        <!-- Experiment Modal -->
+        <div id="experiment-modal" class="glass-panel" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 450px; padding: 30px; display: none; z-index: 20;">
+            <h2 style="color: #4f46e5; margin-top:0;">🧪 Lab Experiment Mode</h2>
+            <p style="font-size: 14px; line-height: 1.5; color: #cbd5e1;"><strong>Objective:</strong> Analyze how Depth of Cut ($d$), Feed ($f$), and Speed ($V$) affect the Material Removal Rate (MRR) vs Surface Finish.</p>
+            <ol style="font-size: 14px; line-height: 1.6; padding-left: 20px;">
+                <li>Set material to <strong>Mild Steel</strong> and attach the <strong>Roughing Tool</strong>.</li>
+                <li>Configure parameters to: <em>Depth = 3.0mm, Feed = 5.0mm, Speed = 15m/min.</em> Run the machine and record the resulting MRR and Finish Quality.</li>
+                <li>Reset the machine. Switch the tool to <strong>Finishing Tool</strong>.</li>
+                <li>Configure parameters to: <em>Depth = 0.5mm, Feed = 1.0mm.</em> Run the operation again.</li>
+                <li>Compare how parameter reductions drastically affect MRR efficiency but improve final Part Finish.</li>
+            </ol>
+            <button id="btn-close-experiment" class="btn-action" style="margin-top:15px; background: rgba(255,255,255,0.2);">Start Analysis</button>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <script>
+        /**
+         * 3D SIMULATION LOGIC: PLANING MACHINE
+         */
+
+        // 1. Scene Setup
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+        
+        // Add subtle workshop fog/env
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.001);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 3000);
+        camera.position.set(300, 200, 400);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.01; // Don't go below floor
+        controls.target.set(0, 50, 0);
+
+        // Grid & Floor
+        const gridHelper = new THREE.GridHelper(1000, 50, 0x334155, 0x1e293b);
+        scene.add(gridHelper);
+
+        const floorGeo = new THREE.PlaneGeometry(2000, 2000);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -0.1;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(200, 300, 100);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 1000;
+        dirLight.shadow.camera.left = -200;
+        dirLight.shadow.camera.right = 200;
+        dirLight.shadow.camera.top = 200;
+        dirLight.shadow.camera.bottom = -200;
+        scene.add(dirLight);
+
+        const pointLight = new THREE.PointLight(0xffd000, 0.5, 300);
+        pointLight.position.set(0, 50, 50);
+        scene.add(pointLight);
+
+        // 2. Materials
+        const colorGreen = 0x0ba35f; // Cast iron green
+        const colorYellow = 0xffc300; // Slideways
+        const colorGrey = 0x333333; // Table / rough metal
+        const colorSteel = 0xaaaaaa; // Tools / shiny parts
+
+        const matBody = new THREE.MeshStandardMaterial({ color: colorGreen, roughness: 0.6, metalness: 0.3 });
+        const matWays = new THREE.MeshStandardMaterial({ color: colorYellow, roughness: 0.2, metalness: 0.8 }); // Lubed/Shiny
+        const matTable = new THREE.MeshStandardMaterial({ color: colorGrey, roughness: 0.5, metalness: 0.6 });
+        const matSteel = new THREE.MeshStandardMaterial({ color: colorSteel, roughness: 0.3, metalness: 0.9 });
+        const matMotor = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+
+        // 3. Procedural Machine Construction
+        const machineGroup = new THREE.Group();
+        scene.add(machineGroup);
+        const interactableObjects = []; // For Raycasting
+
+        function createPart(geometry, material, attachObj, name, desc) {
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { originalPos: new THREE.Vector3(), desc: desc, name: name };
+            if(name) { mesh.name = name; interactableObjects.push(mesh); }
+            if(attachObj) attachObj.add(mesh);
+            return mesh;
+        }
+
+        // --- BED ---
+        const bedGeo = new THREE.BoxGeometry(70, 40, 300); // W, H, L
+        const bed = createPart(bedGeo, matBody, machineGroup, "Base Bed", "Heavy cast iron base providing rigidity. Houses driving mechanisms internally.");
+        bed.position.set(0, 20, 0);
+
+        // Slides on bed
+        const wayGeo = new THREE.BoxGeometry(6, 2, 300);
+        const wayLeft = createPart(wayGeo, matWays, machineGroup, "Bed Ways (V-guide)", "Precision machined guiding surfaces for the table.");
+        wayLeft.position.set(-20, 41, 0);
+        const wayRight = createPart(wayGeo, matWays, machineGroup, "Bed Ways (V-guide)", "Precision machined guiding surfaces for the table.");
+        wayRight.position.set(20, 41, 0);
+
+        // --- TABLE ---
+        const tableGroup = new THREE.Group();
+        tableGroup.position.set(0, 47, 0);
+        machineGroup.add(tableGroup);
+
+        const tableGeo = new THREE.BoxGeometry(60, 10, 240);
+        const table = createPart(tableGeo, matTable, tableGroup, "Reciprocating Table", "Moves back and forth, carrying the workpiece past the stationary cutting tool.");
+        
+        // T-Slots on table (Decorative using tiny boxes)
+        for(let i=0; i<3; i++){
+            const slot = new THREE.Mesh(new THREE.BoxGeometry(4, 11, 240), new THREE.MeshStandardMaterial({color: 0x111}));
+            slot.position.set(-15 + (i*15), 0, 0);
+            tableGroup.add(slot);
+        }
+
+        // --- COLUMNS (HOUSINGS) ---
+        const columnGeo = new THREE.BoxGeometry(30, 150, 40);
+        const columnLeft = createPart(columnGeo, matBody, machineGroup, "Left Column", "Vertical support structure containing elevation screws.");
+        columnLeft.position.set(-50, 95, 0);
+        
+        const columnRight = createPart(columnGeo, matBody, machineGroup, "Right Column", "Vertical support structure containing elevation screws.");
+        columnRight.position.set(50, 95, 0);
+
+        const colWays = new THREE.BoxGeometry(6, 150, 6);
+        const colWayL = createPart(colWays, matWays, columnLeft); colWayL.position.set(12, 0, 17);
+        const colWayR = createPart(colWays, matWays, columnRight); colWayR.position.set(-12, 0, 17);
+
+        // --- CROSS RAIL ---
+        const crossRailGroup = new THREE.Group();
+        crossRailGroup.position.set(0, 110, 17); // Z slightly forward
+        machineGroup.add(crossRailGroup);
+
+        const crossRailGeo = new THREE.BoxGeometry(130, 25, 15);
+        const crossRail = createPart(crossRailGeo, matBody, crossRailGroup, "Cross Rail", "Horizontal bridge moving vertically. Holds the tool heads.");
+        
+        // Rail feed screw
+        const screwGeo = new THREE.CylinderGeometry(1, 1, 130);
+        const screw = createPart(screwGeo, matSteel, crossRailGroup);
+        screw.rotation.z = Math.PI/2;
+        screw.position.set(0, 5, 8);
+
+        // --- TOOL HEADS ---
+        const toolHeadsParent = new THREE.Group();
+        crossRailGroup.add(toolHeadsParent);
+        toolHeadsParent.position.set(0,0,10); // Offset from rail
+
+        // Left Head
+        const headGeo = new THREE.BoxGeometry(18, 25, 15);
+        const toolHead1 = createPart(headGeo, matSteel, toolHeadsParent, "Tool Head Assembly", "Holds the cutting tool. Can feed horizontally and vertically.");
+        toolHead1.position.set(-20, 0, 0);
+        // Tool post and tool
+        const toolPostGeo = new THREE.BoxGeometry(8, 20, 8);
+        const tool1Post = createPart(toolPostGeo, matSteel, toolHead1);
+        tool1Post.position.set(0, -20, 0);
+        const toolBitGeo = new THREE.ConeGeometry(2, 10, 4);
+        const tool1Bit = createPart(toolBitGeo, new THREE.MeshStandardMaterial({color: 0xff4444}), tool1Post, "Single Point Cutting Tool", "HSS or Carbide tool doing the actual cutting.");
+        tool1Bit.position.set(0, -15, 0);
+        tool1Bit.rotation.y = Math.PI/4;
+        tool1Bit.rotation.x = Math.PI; // point down
+
+        // Right Head (Stationary for visuals)
+        const toolHead2 = createPart(headGeo, matSteel, toolHeadsParent);
+        toolHead2.position.set(20, 0, 0);
+
+        // --- TOP DRIVE MECHANISM ---
+        const topBridgeGroup = new THREE.Group();
+        topBridgeGroup.position.set(0, 180, 0);
+        machineGroup.add(topBridgeGroup);
+
+        const bridgeGeo = new THREE.BoxGeometry(130, 20, 30);
+        const bridge = createPart(bridgeGeo, matBody, topBridgeGroup, "Top Bridge / Connecting Tie", "Connects columns. Often houses the main drive motor in modern/modified setups.");
+        
+        const motorGeo = new THREE.CylinderGeometry(12, 12, 30);
+        const motor = createPart(motorGeo, matMotor, topBridgeGroup, "Electric Motor", "Provides the primary power for reciprocation.");
+        motor.rotation.x = Math.PI/2;
+        motor.position.set(0, 15, 0);
+
+        // Side Pulley System (visual)
+        const pulleysGroup = new THREE.Group();
+        machineGroup.add(pulleysGroup);
+        pulleysGroup.position.set(-70, 0, 0); // attached outside left column
+        
+        const mainPulleyGeo = new THREE.CylinderGeometry(25, 25, 10, 32);
+        const mainPulley = createPart(mainPulleyGeo, matSteel, pulleysGroup, "Drive Pulley & Bull Gear", "Transmits rotary motion via gear train to linear rack-and-pinion motion.");
+        mainPulley.rotation.x = Math.PI/2;
+        mainPulley.position.set(5, 70, 0);
+
+        const smallPulleyGeo = new THREE.CylinderGeometry(8, 8, 10, 32);
+        const smallPulley = createPart(smallPulleyGeo, matSteel, pulleysGroup);
+        smallPulley.rotation.x = Math.PI/2;
+        smallPulley.position.set(5, 120, 0); // Wait, make smaller higher?
+        
+        // Belt
+        const beltGeo = new THREE.PlaneGeometry(10, 50);
+        const belt1 = new THREE.Mesh(beltGeo, matMotor);
+        belt1.rotation.y = -Math.PI/2;
+        belt1.position.set(5, 95, 20);
+        pulleysGroup.add(belt1);
+        const belt2 = new THREE.Mesh(beltGeo, matMotor);
+        belt2.rotation.y = -Math.PI/2;
+        belt2.position.set(5, 95, -20);
+        pulleysGroup.add(belt2);
+
+        // Save original positions for exploded view
+        machineGroup.children.forEach(child => {
+            if(child.position) child.userData.origPos = child.position.clone();
+        });
+
+
+        // --- WORKPIECE ---
+        const wpGroup = new THREE.Group();
+        tableGroup.add(wpGroup);
+        wpGroup.position.set(0, 12.5, 0); // On table
+
+        // split into solid base and multiple strips for visual cutting
+        let wpWidth = 40;
+        let wpLength = 80;
+        const baseHeight = 12.0;
+        const stripHeight = 3.0; // The total depth that can be cut
+        
+        const wpMatCut = new THREE.MeshStandardMaterial({color: 0x999999, roughness: 0.5, metalness: 0.4});
+        const wpMatUncut = new THREE.MeshStandardMaterial({color: 0x666666, roughness: 0.9, metalness: 0.1});
+        const numStrips = 80;
+        
+        let wpBase;
+        const strips = [];
+        const stripsGroup = new THREE.Group();
+        stripsGroup.position.y = baseHeight/2;
+        stripsGroup.userData.desc = "Uncut material layer";
+        interactableObjects.push(stripsGroup);
+        wpGroup.add(stripsGroup);
+
+        function buildWorkpiece() {
+            if(wpBase) {
+                wpGroup.remove(wpBase);
+                wpBase.geometry.dispose();
+            }
+            strips.forEach(s => { stripsGroup.remove(s); s.geometry.dispose(); });
+            strips.length = 0;
+
+            wpBase = createPart(new THREE.BoxGeometry(wpWidth, baseHeight, wpLength), wpMatCut, wpGroup, "Workpiece (Machined Base)", "Remaining material after planing.");
+            wpBase.position.y = -stripHeight/2; // align bottom
+
+            const stripGeom = new THREE.BoxGeometry(wpWidth/numStrips, stripHeight, wpLength);
+            stripGeom.translate(0, 0, wpLength/2); // Origin at -Z (front end)
+            
+            for (let i = 0; i < numStrips; i++) {
+                const mesh = new THREE.Mesh(stripGeom, wpMatUncut);
+                mesh.position.x = -(wpWidth/2) + (i + 0.5) * (wpWidth/numStrips);
+                mesh.position.z = -wpLength/2; // Starts at front edge, extends +L
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                strips.push(mesh);
+                stripsGroup.add(mesh);
+            }
+        }
+        buildWorkpiece();
+
+        // Add a curved continuous chip mesh attached to the tool
+        const chipShape = new THREE.Shape();
+        chipShape.moveTo(0,0);
+        chipShape.quadraticCurveTo(0, 5, -5, 8);
+        chipShape.quadraticCurveTo(-10, 12, -15, 5); // curl string
+        const chipGeo = new THREE.ExtrudeGeometry(chipShape, { depth: 2, bevelEnabled: true, bevelThickness: 0.5, steps: 5 });
+        chipGeo.center();
+        const chipMesh = new THREE.Mesh(chipGeo, new THREE.MeshStandardMaterial({color: 0xffcc00, metalness: 0.5, roughness: 0.3}));
+        chipMesh.position.set(0,2,0);
+        chipMesh.rotation.y = Math.PI/2;
+        chipMesh.visible = false;
+        tool1Post.add(chipMesh);
+
+        
+        // --- CHIP PARTICLES ---
+        const particleCount = 100;
+        const particleGeo = new THREE.BufferGeometry();
+        const pPositions = new Float32Array(particleCount * 3);
+        const pVelocities = [];
+        for(let i=0; i<particleCount; i++){
+            pPositions[i*3] = 0; pPositions[i*3+1] = -1000; pPositions[i*3+2] = 0; // hidden initially
+            pVelocities.push({x:0, y:0, z:0, active: false});
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+        const particleMat = new THREE.PointsMaterial({color: 0xffd000, size: 2, sizeAttenuation: true});
+        const particleSystem = new THREE.Points(particleGeo, particleMat);
+        scene.add(particleSystem);
+
+        // 4. Raycasting & Tooltips
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const tooltip = document.getElementById('tooltip');
+        const ttTitle = document.getElementById('tt-title');
+        const ttDesc = document.getElementById('tt-desc');
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            if(e.clientX > window.innerWidth - 350 && e.clientY < window.innerHeight - 100) return; // Ignore sidebar
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactableObjects, false);
+            
+            if (intersects.length > 0) {
+                const obj = intersects[0].object;
+                if(obj.userData.name) {
+                    tooltip.style.display = 'block';
+                    tooltip.style.left = e.clientX + 15 + 'px';
+                    tooltip.style.top = e.clientY + 15 + 'px';
+                    ttTitle.innerText = obj.userData.name;
+                    ttDesc.innerText = obj.userData.desc || '';
+                    document.body.style.cursor = 'help';
+                }
+            } else {
+                tooltip.style.display = 'none';
+                document.body.style.cursor = 'default';
+            }
+        });
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 5. Simulation Logic
+        let isSimRunning = false;
+        let isSimPaused = false;
+        let simStroke = 180;
+        let simSpeed = 10;
+        let simFeed = 2.0;
+        let simDepth = 1.5;
+
+        // State Machine
+        let tableZ = 0;
+        let tableDirection = 1; // 1 = forward (cut), -1 = return (fast)
+        let toolX = -18; // starting feed
+        let totalMaterialRemoved = 0;
+        let activeTimeSeconds = 0;
+
+        // UI Binding
+        const elStroke = document.getElementById('inp-stroke');
+        const elSpeed = document.getElementById('inp-speed');
+        const elFeed = document.getElementById('inp-feed');
+        const elDepth = document.getElementById('inp-depth');
+        const elMaterial = document.getElementById('inp-material');
+
+        const valStroke = document.getElementById('val-stroke');
+        const valSpeed = document.getElementById('val-speed');
+        const valFeed = document.getElementById('val-feed');
+        const valDepth = document.getElementById('val-depth');
+
+        const statState = document.getElementById('stat-state');
+        const statStroke = document.getElementById('stat-stroke');
+        const statPos = document.getElementById('stat-pos');
+        const statRemoved = document.getElementById('stat-removed');
+        const statMrr = document.getElementById('stat-mrr');
+
+        function updateParams() {
+            simStroke = parseFloat(elStroke.value);
+            simSpeed = parseFloat(elSpeed.value);
+            simFeed = parseFloat(elFeed.value);
+            simDepth = parseFloat(elDepth.value);
+
+            valStroke.innerText = simStroke;
+            valSpeed.innerText = simSpeed;
+            valFeed.innerText = simFeed;
+            valDepth.innerText = simDepth;
+
+            // Compute precise MRR (Material Removal Rate) given m/min speed and mm feed
+            // Accounting for return stroke being 2x faster (Total Time = 1.5x cutting stroke time)
+            let strokesPerMin = (simSpeed * 1000) / (1.5 * simStroke);
+            let volumePerStrokeMm3 = simStroke * simFeed * simDepth;
+            let mrrCm3 = (strokesPerMin * volumePerStrokeMm3) / 1000;
+            statMrr.innerText = mrrCm3.toFixed(1) + " cm³/min";
+
+            // Estimated Machining Time
+            let strokesRequired = wpWidth / simFeed;
+            let estTimeMin = strokesRequired / strokesPerMin;
+            document.getElementById('stat-est-time').innerText = estTimeMin.toFixed(2) + " min";
+        }
+
+        elStroke.addEventListener('input', updateParams);
+        elSpeed.addEventListener('input', updateParams);
+        elFeed.addEventListener('input', updateParams);
+        elDepth.addEventListener('input', updateParams);
+
+        const elShape = document.getElementById('inp-shape');
+        elShape.addEventListener('change', () => {
+            if(isSimRunning) return;
+            const val = elShape.value;
+            if(val === 'standard') { wpWidth = 40; wpLength = 80; }
+            else if(val === 'long') { wpWidth = 30; wpLength = 100; }
+            else if(val === 'wide') { wpWidth = 60; wpLength = 60; }
+            buildWorkpiece();
+            resetSimulation();
+        });
+
+        const elTool = document.getElementById('inp-tool');
+        elTool.addEventListener('change', () => {
+            const val = elTool.value;
+            tool1Bit.geometry.dispose();
+            
+            if(val === 'roughing') {
+                tool1Bit.geometry = new THREE.ConeGeometry(2, 10, 4);
+                tool1Bit.rotation.y = Math.PI/4;
+            } else if (val === 'finishing') {
+                tool1Bit.geometry = new THREE.CylinderGeometry(1.5, 1.5, 10, 16);
+                tool1Bit.rotation.y = 0;
+            } else if (val === 'slotting') {
+                tool1Bit.geometry = new THREE.BoxGeometry(3, 10, 4);
+                tool1Bit.rotation.y = 0;
+            }
+        });
+
+        document.getElementById('btn-start').addEventListener('click', () => {
+            if(window.currentStep < 4) {
+                alert("Please complete the working procedure steps before starting the machine.");
+                return;
+            }
+            isSimRunning = true;
+            isSimPaused = false;
+            document.getElementById('btn-start').style.display = 'none';
+            document.getElementById('btn-pause').style.display = 'block';
+            document.getElementById('btn-pause').innerText = "PAUSE";
+            document.getElementById('btn-stop').style.display = 'block';
+            statState.innerText = "RUNNING";
+            statState.style.color = "#10b981";
+            
+            // Adjust tool height perfectly based on depth
+            toolHead1.position.y = -simDepth * 3; 
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            if (!isSimRunning) return;
+            isSimPaused = !isSimPaused;
+            if (isSimPaused) {
+                document.getElementById('btn-pause').innerText = "RESUME";
+                statState.innerText = "PAUSED";
+                statState.style.color = "#fbbf24";
+            } else {
+                document.getElementById('btn-pause').innerText = "PAUSE";
+                statState.innerText = "RUNNING";
+                statState.style.color = "#10b981";
+            }
+        });
+
+        document.getElementById('btn-stop').addEventListener('click', resetSimulation);
+
+        function resetSimulation() {
+            isSimRunning = false;
+            isSimPaused = false;
+            document.getElementById('btn-start').style.display = 'block';
+            document.getElementById('btn-pause').style.display = 'none';
+            document.getElementById('btn-stop').style.display = 'none';
+            statState.innerText = "STOPPED";
+            statState.style.color = "#ef4444";
+            tableDirection = 1;
+            tableGroup.position.z = -parseFloat(document.getElementById('inp-stroke').value) / 2;
+            toolHead1.position.x = -(wpWidth/2);
+            toolX = -(wpWidth/2);
+            strips.forEach(s => { s.scale.z = 1.0; });
+            totalMaterialRemoved = 0;
+            activeTimeSeconds = 0;
+            document.getElementById('stat-active-time').innerText = "00:00";
+            statRemoved.innerText = "0%";
+            statPos.innerText = tableGroup.position.z.toFixed(2) + " mm";
+            chipMesh.visible = false;
+        }
+
+        // Particle Emitter
+        let particleIdx = 0;
+        function emitChip(pos) {
+            if(particleIdx >= particleCount) particleIdx = 0;
+            const positions = particleSystem.geometry.attributes.position.array;
+            positions[particleIdx*3] = pos.x + (Math.random() - 0.5)*2;
+            positions[particleIdx*3+1] = pos.y - 5;
+            positions[particleIdx*3+2] = pos.z;
+            
+            pVelocities[particleIdx] = {
+                x: (Math.random() - 0.5) * 2,
+                y: Math.random() * 2 + 1,
+                z: Math.random() * 5 + 2, // shoot forward
+                active: true
+            };
+            particleIdx++;
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function updateParticles() {
+            const positions = particleSystem.geometry.attributes.position.array;
+            for(let i=0; i<particleCount; i++){
+                if(pVelocities[i].active) {
+                    positions[i*3] += pVelocities[i].x;
+                    positions[i*3+1] += pVelocities[i].y;
+                    positions[i*3+2] += pVelocities[i].z;
+                    pVelocities[i].y -= 0.2; // gravity
+                    if(positions[i*3+1] < 0) { // hit floor
+                        pVelocities[i].active = false;
+                        positions[i*3+1] = -1000;
+                    }
+                }
+            }
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        // Main Loop
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+            controls.update();
+            updateParticles();
+
+            if (isSimRunning && !isSimPaused) {
+                const dt = clock.getDelta();
+                
+                activeTimeSeconds += dt;
+                let m = Math.floor(activeTimeSeconds / 60);
+                let s = Math.floor(activeTimeSeconds % 60);
+                document.getElementById('stat-active-time').innerText = (m < 10 ? "0"+m : m) + ":" + (s < 10 ? "0"+s : s);
+
+                // Kinematics: forward stroke is slow (1x speed), return is fast (2x speed)
+                let currentSpeedScale = tableDirection === 1 ? simSpeed : simSpeed * 2;
+                let step = currentSpeedScale * 25 * dt;
+
+                tableGroup.position.z += tableDirection * step;
+                
+                // Simulate Pulleys rotation tied to table movement
+                mainPulley.rotation.x += tableDirection * step * 0.05;
+
+                statPos.innerText = tableGroup.position.z.toFixed(1) + " mm";
+                statStroke.innerText = tableDirection === 1 ? "FORWARD (CUT)" : "RETURN";
+                statStroke.style.color = tableDirection === 1 ? "#fbbf24" : "#60a5fa";
+
+                // Tool World Position vs Workpiece Box
+                let tlWrtWorld = new THREE.Vector3();
+                tool1Bit.getWorldPosition(tlWrtWorld);
+                
+                let wpWrtWorld = new THREE.Box3().setFromObject(wpBase);
+
+                // Check cut limits
+                let halfStroke = simStroke / 2;
+                if(tableDirection === 1) {
+                    let isCutting = false;
+
+                    if (tlWrtWorld.z > wpWrtWorld.min.z && tlWrtWorld.z < wpWrtWorld.max.z && tool1Bit.position.x < (wpWidth/2) && tool1Bit.position.x > -(wpWidth/2)) {
+                        isCutting = true;
+                        // Particle effect
+                        if(Math.random() > 0.5) emitChip(tlWrtWorld);
+                        
+                        // Strip slicing effect
+                        let localToolPos = wpGroup.worldToLocal(tlWrtWorld.clone());
+                        let toolLocalZ = localToolPos.z; // goes from +40 to -40
+                        
+                        let startStrip = Math.max(0, Math.floor((toolX + (wpWidth/2)) / (wpWidth/numStrips)));
+                        let endStrip = Math.min(numStrips-1, Math.floor((toolX + simFeed + (wpWidth/2)) / (wpWidth/numStrips)));
+                        
+                        for(let i=startStrip; i<=endStrip; i++) {
+                            let strip = strips[i];
+                            let newScale = (toolLocalZ + (wpLength/2)) / wpLength;
+                            if(newScale < strip.scale.z && newScale >= 0) { 
+                                strip.scale.z = newScale;
+                            }
+                        }
+                    }
+
+                    if(isCutting) {
+                        chipMesh.visible = true;
+                        chipMesh.rotation.z -= 0.3; // Animate continuous curl rolling over
+                    } else {
+                        chipMesh.visible = false;
+                    }
+
+                    if (tableGroup.position.z > halfStroke) {
+                        tableDirection = -1; // Reverse
+                        chipMesh.visible = false;
+                    }
+                } else {
+                    if (tableGroup.position.z < -halfStroke) {
+                        tableDirection = 1; // Forward again
+                        
+                        // Cross feed
+                        toolX += (simFeed * 0.5);
+                        screw.rotation.x += Math.PI / 2; // Pawl action discrete rotation (spinning along long axis)
+                        if(toolX > (wpWidth/2 - 2)) {
+                            completeMachining();
+                        } else {
+                            toolHead1.position.x = toolX;
+                            totalMaterialRemoved += simDepth * simFeed * wpLength;
+                            let progress = ((toolX + (wpWidth/2)) / wpWidth * 100);
+                            statRemoved.innerText = Math.min(100, progress).toFixed(0) + "%";
+                        }
+                    }
+                }
+            } else {
+                clock.getDelta(); // clear delta
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function completeMachining() {
+            resetSimulation();
+            document.getElementById('output-modal').style.display = 'block';
+            document.getElementById('res-material').innerText = (totalMaterialRemoved / 1000).toFixed(2) + " cm³";
+            
+            let feedRating = simFeed > 3 ? "Rough (High Feed)" : "Smooth (Low Feed)";
+            document.getElementById('res-finish').innerText = feedRating;
+        }
+
+        document.getElementById('btn-close-modal').addEventListener('click', () => {
+            document.getElementById('output-modal').style.display = 'none';
+        });
+
+        document.getElementById('btn-safety-modal').addEventListener('click', () => {
+            document.getElementById('safety-modal').style.display = 'block';
+        });
+        document.getElementById('btn-close-safety').addEventListener('click', () => {
+            document.getElementById('safety-modal').style.display = 'none';
+        });
+
+        document.getElementById('btn-experiment-modal').addEventListener('click', () => {
+            document.getElementById('experiment-modal').style.display = 'block';
+        });
+        document.getElementById('btn-close-experiment').addEventListener('click', () => {
+            document.getElementById('experiment-modal').style.display = 'none';
+        });
+
+        // 6. View Controls
+        const btnFull = document.getElementById('btn-full');
+        const btnExploded = document.getElementById('btn-exploded');
+        const btnSection = document.getElementById('btn-section');
+        const btnWorkpiece = document.getElementById('btn-workpiece');
+
+        function resetViews() {
+            btnFull.classList.remove('active');
+            btnExploded.classList.remove('active');
+            btnSection.classList.remove('active');
+            btnWorkpiece.classList.remove('active');
+
+            // Reset explosion
+            machineGroup.children.forEach(child => {
+                if(child.userData.origPos) {
+                    new TWEEN.Tween(child.position).to(child.userData.origPos, 1000).easing(TWEEN.Easing.Quadratic.Out).start();
+                }
+            });
+            
+            // Reset transparency
+            machineGroup.traverse(child => {
+                if(child.isMesh && child.material) {
+                    child.material.transparent = false;
+                    child.material.opacity = 1.0;
+                    child.visible = true; // ensure visibility after isolating workpiece
+                }
+            });
+
+            // Reset camera
+            new TWEEN.Tween(camera.position).to({x: 300, y: 200, z: 400}, 1000).easing(TWEEN.Easing.Quadratic.Out).start();
+        }
+
+        btnFull.addEventListener('click', () => {
+            resetViews();
+            btnFull.classList.add('active');
+        });
+
+        btnExploded.addEventListener('click', () => {
+            resetViews();
+            btnExploded.classList.add('active');
+            resetSimulation();
+            
+            new TWEEN.Tween(topBridgeGroup.position).to({y: 260}, 1000).start();
+            new TWEEN.Tween(columnLeft.position).to({x: -120}, 1000).start();
+            new TWEEN.Tween(columnRight.position).to({x: 120}, 1000).start();
+            new TWEEN.Tween(crossRailGroup.position).to({z: 80}, 1000).start();
+            new TWEEN.Tween(pulleysGroup.position).to({x: -150}, 1000).start();
+            
+            new TWEEN.Tween(camera.position).to({x: 200, y: 300, z: 500}, 1000).start();
+        });
+
+        btnSection.addEventListener('click', () => {
+            resetViews();
+            btnSection.classList.add('active');
+            
+            // Turn housings transparent
+            machineGroup.traverse(child => {
+                if(child.isMesh && child.material === matBody) {
+                    child.material.transparent = true;
+                    new TWEEN.Tween(child.material).to({opacity: 0.2}, 1000).start();
+                }
+            });
+
+            // Move camera close to top gear
+            new TWEEN.Tween(camera.position).to({x: -100, y: 200, z: 150}, 1000).start();
+            new TWEEN.Tween(controls.target).to({x: -70, y: 160, z: 0}, 1000).start();
+        });
+
+        btnWorkpiece.addEventListener('click', () => {
+            resetViews(); // This makes everything visible first
+            btnWorkpiece.classList.add('active');
+            
+            // Hide the full machine structure
+            machineGroup.traverse(child => {
+                if(child.isMesh) child.visible = false;
+            });
+            // Bring back only the workpiece piece group
+            wpGroup.traverse(child => {
+                if(child.isMesh) child.visible = true;
+            });
+            
+            // Move camera smoothly to framing the workpiece
+            let wpPos = new THREE.Vector3();
+            wpGroup.getWorldPosition(wpPos);
+            new TWEEN.Tween(camera.position).to({x: wpPos.x + 80, y: wpPos.y + 60, z: wpPos.z + 100}, 1000).start();
+            new TWEEN.Tween(controls.target).to({x: wpPos.x, y: wpPos.y, z: wpPos.z}, 1000).start();
+        });
+
+        document.getElementById('btn-view-result').addEventListener('click', () => {
+            document.getElementById('output-modal').style.display = 'none';
+            btnWorkpiece.click();
+        });
+
+
+        // 7. Procedure Logic
+        const steps = [
+            { t: "Fix Workpiece", d: "Securely clamp the raw material to the T-slots on the table. Adjust the camera to verify." },
+            { t: "Set Parameters", d: "Use the right sidebar to set Stroke Length, Speed, Feed, and Depth based on material." },
+            { t: "Tool Position", d: "Ensure the tool is at the start edge of the workpiece. The cross rail provides vertical adjustment." },
+            { t: "Start Simulation", d: "Click START MACHINE to begin the automatic reciprocating cycle." },
+            { t: "Observe Output", d: "Wait for the machining to finish across the width of the part to see final metrics." }
+        ];
+
+        window.currentStep = 0;
+        const btnNextStep = document.getElementById('btn-next-step');
+        const btnPrevStep = document.getElementById('btn-prev-step');
+        
+        function updateStepUI() {
+            document.getElementById('step-badge').innerText = `Phase ${window.currentStep + 1} / 5`;
+            document.getElementById('step-title').innerText = steps[window.currentStep].t;
+            document.getElementById('step-desc').innerText = steps[window.currentStep].d;
+            
+            btnPrevStep.style.display = window.currentStep === 0 ? 'none' : 'block';
+            btnNextStep.innerText = window.currentStep === 4 ? "Finish" : "Next Step";
+        }
+
+        btnNextStep.addEventListener('click', () => {
+            if(window.currentStep < 4) {
+                window.currentStep++;
+                updateStepUI();
+                
+                // Camera guides for steps
+                if(window.currentStep === 1) { // Set Params
+                    new TWEEN.Tween(camera.position).to({x: 350, y: 150, z: 200}, 1000).start();
+                } 
+                if(window.currentStep === 2) { // Tool
+                    new TWEEN.Tween(camera.position).to({x: -100, y: 180, z: 150}, 1000).start();
+                    new TWEEN.Tween(controls.target).to({x: 0, y: 130, z: 0}, 1000).start();
+                }
+                if(window.currentStep === 3) { // Start
+                    new TWEEN.Tween(camera.position).to({x: 200, y: 250, z: 350}, 1000).start();
+                    new TWEEN.Tween(controls.target).to({x: 0, y: 50, z: 0}, 1000).start();
+                }
+            } else {
+                document.getElementById('procedure-bar').style.display = 'none';
+            }
+        });
+
+        btnPrevStep.addEventListener('click', () => {
+            if(window.currentStep > 0) {
+                window.currentStep--;
+                updateStepUI();
+            }
+        });
+
+        document.getElementById('btn-theory').addEventListener('click', () => {
+            alert("Planing Machine Theory:\n\nA planing machine is a type of metalworking machine tool that uses linear relative motion between the workpiece and a single-point cutting tool to machine a linear toolpath. Its cut is analogous to that of a shaper, but a planer moves the workpiece on an alternating table beneath a stationary tool, whereas a shaper moves a tool over a stationary workpiece.");
+        });
+
+        // Init
+        updateParams();
+        updateStepUI();
+        animate();
+
+    </script>
+</body>
+</html>
